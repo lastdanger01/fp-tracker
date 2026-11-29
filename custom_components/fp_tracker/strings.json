@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "button": {
+      "update_token": {
+        "name": "更新 Foodpanda Token"
+      }
+    }
+  }
+}

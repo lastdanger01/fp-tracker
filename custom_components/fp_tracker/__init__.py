@@ -41,7 +41,9 @@ from .credentials import (
     shared_credentials_are_newer,
     stored_credentials_are_newer,
 )
+from .map_page import FoodpandaMapView
 from .notify import SERVICE_GROUP, async_setup_notifications, escape_html
+from .token_flow import FoodpandaTokenView
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -124,6 +126,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
     _register_services(hass)
+    _register_views(hass)
 
     await coordinator.async_config_entry_first_refresh()
 
@@ -146,6 +149,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     return unloaded
+
+
+def _register_views(hass: HomeAssistant) -> None:
+    """Register the HTTP views of the integration.
+
+    The map page shows the live courier position, and the token form
+    lets the user replace the credentials without opening a shell.
+    """
+    if hass.data[DOMAIN].get("views_registered"):
+        return
+
+    hass.http.register_view(FoodpandaMapView(hass))
+    hass.http.register_view(FoodpandaTokenView(hass))
+    hass.data[DOMAIN]["views_registered"] = True
 
 
 def _register_services(hass: HomeAssistant) -> None:

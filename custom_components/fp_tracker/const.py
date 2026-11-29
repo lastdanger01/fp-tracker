@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 DOMAIN = "fp_tracker"
-PLATFORMS = ["binary_sensor", "device_tracker", "sensor"]
+PLATFORMS = ["binary_sensor", "button", "device_tracker", "sensor"]
 
 ATTR_ETA = "eta_minutes"
 ATTR_STATUS = "status"

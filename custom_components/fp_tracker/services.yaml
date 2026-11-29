@@ -30,3 +30,7 @@ generate_stats:
       required: false
       selector:
         text:
+
+generate_token_link:
+  name: 產生 Token 更新連結
+  description: 產生一次性連結，用來在瀏覽器更新 foodpanda 憑證。連結會透過通知送出。
