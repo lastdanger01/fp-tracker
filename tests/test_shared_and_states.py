@@ -99,15 +99,25 @@ check(
     "foodpanda/tokens.json",
 )
 check(
-    "x_device 有預設值",
-    const.DEFAULT_X_DEVICE.startswith("eyJhbGciOiJSUzI1NiIs"),
-    True,
+    "DEFAULT_X_DEVICE 不再是硬編碼的 JWT",
+    const.DEFAULT_X_DEVICE.startswith("eyJ"),
+    False,
 )
-check(
-    "x_device 不是空字串",
-    len(const.DEFAULT_X_DEVICE) > 100,
-    True,
-)
+
+# The x-device header is built locally per installation, so the value
+# is derived from the device token instead of being a constant that is
+# committed to the repository.
+xdevice = importlib.import_module("fpt.xdevice")
+build_x_device = xdevice.build_x_device
+
+xdev_a = build_x_device("DT")
+xdev_b = build_x_device("DT")
+xdev_c = build_x_device("OTHER_DT")
+check("x-device 有正確的 JWT 形狀", xdev_a.count("."), 2)
+check("x-device 不是空字串", len(xdev_a) > 100, True)
+check("同一組 device token 得到同一個 x-device", xdev_a, xdev_b)
+check("不同 device token 得到不同 x-device", xdev_a == xdev_c, False)
+check("x-device 不含 device token 本身", "DT" in xdev_a, False)
 
 # The credential normaliser of the credentials module accepts the
 # field names of the older integration. The module imports Home
@@ -171,7 +181,11 @@ check("refresh_token", normalized["refresh_token"], "R")
 check("clientid → client_id", normalized["client_id"], "CI")
 check("sessionid → session_id", normalized["session_id"], "SI")
 check("usersouce → user_source", normalized["user_source"], "US")
-check("缺 x_device 時用預設值", normalized["x_device"], const.DEFAULT_X_DEVICE)
+check(
+    "缺 x_device 時依 device token 產生",
+    normalized["x_device"],
+    build_x_device("D"),
+)
 
 normalized2 = credentials._normalize(
     {"token": "T", "client_id": "CI2", "session_id": "SI2", "user_source": "US2"}

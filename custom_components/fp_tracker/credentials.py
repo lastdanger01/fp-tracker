@@ -49,9 +49,9 @@ from .const import (
     CONF_TOKEN_TIMEOUT,
     CONF_USER_SOURCE,
     CONF_X_DEVICE,
-    DEFAULT_X_DEVICE,
     SHARED_STORAGE_KEY,
 )
+from .xdevice import build_x_device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,9 +75,10 @@ def _normalize(entry: dict[str, Any]) -> dict[str, Any]:
     The older integration calls some of the fields differently, so
     both spellings are accepted.
     """
+    device_token = entry.get(CONF_DEVICE_TOKEN, "") or ""
     return {
         CONF_TOKEN: entry.get(CONF_TOKEN, "") or "",
-        CONF_DEVICE_TOKEN: entry.get(CONF_DEVICE_TOKEN, "") or "",
+        CONF_DEVICE_TOKEN: device_token,
         CONF_REFRESH_TOKEN: entry.get(CONF_REFRESH_TOKEN, "") or "",
         CONF_CLIENT_ID: entry.get(CONF_CLIENT_ID, "")
         or entry.get("clientid", "")
@@ -88,7 +89,7 @@ def _normalize(entry: dict[str, Any]) -> dict[str, Any]:
         CONF_USER_SOURCE: entry.get(CONF_USER_SOURCE, "")
         or entry.get("usersouce", "")
         or "",
-        CONF_X_DEVICE: entry.get(CONF_X_DEVICE, "") or DEFAULT_X_DEVICE,
+        CONF_X_DEVICE: entry.get(CONF_X_DEVICE, "") or build_x_device(device_token),
         CONF_LOCALCODE: entry.get(CONF_LOCALCODE, "tw") or "tw",
         CONF_TOKEN_TIMEOUT: entry.get(CONF_TOKEN_TIMEOUT, 0) or 0,
     }
@@ -297,7 +298,8 @@ async def async_save_shared_credentials(
             "clientid": credentials.get(CONF_CLIENT_ID, ""),
             "sessionid": credentials.get(CONF_SESSION_ID, ""),
             "usersouce": credentials.get(CONF_USER_SOURCE, ""),
-            CONF_X_DEVICE: credentials.get(CONF_X_DEVICE, "") or DEFAULT_X_DEVICE,
+            CONF_X_DEVICE: credentials.get(CONF_X_DEVICE, "")
+            or build_x_device(credentials.get(CONF_DEVICE_TOKEN, "") or ""),
             CONF_LOCALCODE: credentials.get(CONF_LOCALCODE, "tw"),
         }
     )

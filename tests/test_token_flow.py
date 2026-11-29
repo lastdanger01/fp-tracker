@@ -310,6 +310,76 @@ def main() -> int:
     check("送餐者名字在頁面上", "小華" in html)
 
     print()
+    print("=== Leaflet 打包在整合裡 ===")
+    leaflet_js = os.path.join(COMPONENT, "www", "leaflet", "leaflet.js")
+    leaflet_css = os.path.join(COMPONENT, "www", "leaflet", "leaflet.css")
+    check("Leaflet 的 js 打包在整合裡", os.path.isfile(leaflet_js))
+    check("Leaflet 的 css 打包在整合裡", os.path.isfile(leaflet_css))
+    check("頁面不再吃 CDN", "unpkg.com" not in html)
+    check("頁面改用本機的 Leaflet", "/fp_tracker/static/leaflet.js" in html)
+
+    print()
+    print("=== 側邊欄面板 ===")
+    init_source = open(os.path.join(COMPONENT, "__init__.py"), encoding="utf-8").read()
+    check("有註冊面板", "async_register_built_in_panel" in init_source)
+    check("面板用相對網址", '"/fp_tracker/map"' in init_source)
+    check("面板不用絕對網址", "hass.config.api_url" not in init_source)
+
+    # The panel registration is awaited, so it may not sit inside the
+    # synchronous view registration. An await in a sync function is a
+    # SyntaxError that breaks the whole integration at import time.
+    sync_body = init_source[init_source.index("def _register_views"):init_source.index("def _register_services")]
+    check("同步函式裡沒有 await", "await " not in sync_body)
+    # A view class that takes no arguments must be registered without
+    # one, otherwise the setup fails with a TypeError and the whole
+    # integration stops working.
+    static_class = map_page.FoodpandaStaticView
+    takes_args = "__init__" in static_class.__dict__
+    check("Static view 沒有 __init__（不可傳 hass）", not takes_args)
+    check(
+        "Static view 註冊時沒有傳參數",
+        "register_view(FoodpandaStaticView)" in init_source,
+    )
+
+    check(
+        "面板註冊在 async 函式裡",
+        "await _async_register_panel(hass)" in init_source
+        and init_source.index("async def async_setup_entry")
+        < init_source.index("await _async_register_panel(hass)"),
+    )
+
+    print()
+    print("=== 每個模組用到的常數都有匯入 ===")
+    # A constant that is used but not imported raises a NameError at
+    # runtime, in the middle of a refresh, long after the setup. This
+    # catches it before it ever reaches a running Home Assistant.
+    const_tree = ast.parse(open(os.path.join(COMPONENT, "const.py"), encoding="utf-8").read())
+    defined = set()
+    for node in const_tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    defined.add(target.id)
+
+    for module_name in sorted(os.listdir(COMPONENT)):
+        if not module_name.endswith(".py"):
+            continue
+        path = os.path.join(COMPONENT, module_name)
+        tree = ast.parse(open(path, encoding="utf-8").read())
+
+        imported = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    imported.add(alias.asname or alias.name)
+
+        used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        needed = {u for u in used if u.startswith("CONF_") or u.startswith("DEFAULT_")}
+        missing = needed - imported - defined
+
+        check(f"{module_name} 的常數匯入完整", not missing)
+
+    print()
     print("=== 沒有進行中訂單時 ===")
     empty_html = map_page.render_map_html([])
     check("空頁面還是可以開", "<html" in empty_html.lower())

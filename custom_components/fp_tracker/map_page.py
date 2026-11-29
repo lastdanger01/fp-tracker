@@ -20,6 +20,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import os
 from typing import Any
 
 from aiohttp import web
@@ -32,15 +33,18 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 MAP_URL = "/fp_tracker/map"
+STATIC_URL = "/fp_tracker/static"
 
-# The tile server and the Leaflet build. Both are public and do not
-# need an account. The integrity hashes are the ones Leaflet publishes
-# for these exact versions.
-LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-LEAFLET_ICON = (
-    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png"
-)
+# The panel in the Home Assistant sidebar. The icon is a foodpanda
+# style delivery marker.
+PANEL_TITLE = "foodpanda 地圖"
+PANEL_ICON = "mdi:map-marker-radius"
+
+# The Leaflet build is bundled with the integration, so the page opens
+# even when the server has no access to the internet. Only the map
+# tiles come from the network.
+LEAFLET_CSS = "/fp_tracker/static/leaflet.css"
+LEAFLET_JS = "/fp_tracker/static/leaflet.js"
 TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
 TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者'
 
@@ -276,6 +280,38 @@ async def async_build_map(hass: HomeAssistant) -> str:
         seen[slot] = order["slot"]
 
     return render_map_html(orders)
+
+
+class FoodpandaStaticView(HomeAssistantView):
+    """Serve the files that are bundled with the integration.
+
+    The Leaflet build is served from here, so the map page opens even
+    without an internet connection.
+    """
+
+    url = f"{STATIC_URL}/{{filename}}"
+    name = "fp_tracker:static"
+    requires_auth = False
+
+    async def get(self, request: web.Request, filename: str) -> web.Response:
+        """Return one of the bundled files."""
+        # The name comes from the URL, so it is checked against the
+        # files that are actually there.
+        if "/" in filename or ".." in filename:
+            raise web.HTTPForbidden()
+
+        path = os.path.join(os.path.dirname(__file__), "www", "leaflet", filename)
+        if not os.path.isfile(path):
+            raise web.HTTPNotFound()
+
+        def _read() -> bytes:
+            with open(path, "rb") as handle:
+                return handle.read()
+
+        body = await request.app["hass"].async_add_executor_job(_read)
+
+        content_type = "text/css" if filename.endswith(".css") else "text/javascript"
+        return web.Response(body=body, content_type=content_type)
 
 
 class FoodpandaMapView(HomeAssistantView):

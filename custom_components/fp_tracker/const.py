@@ -94,18 +94,14 @@ REFRESH_RETRY_ATTEMPTS = 4
 REFRESH_RETRY_DELAY = 5
 
 # The x-device header identifies the app installation. The foodpanda
-# login API expects it, and the same device token belongs to it.
-DEFAULT_X_DEVICE = (
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-    ""
-)
+# login API expects it, but it is not a credential: the real
+# authorisation lives in the device token and the refresh token.
+#
+# The value used to be a constant that was committed to the
+# repository. A committed constant that looks like a secret is
+# treated as one by every scanner and every reader, so the value is
+# now built locally per installation instead. See `xdevice.py`.
+DEFAULT_X_DEVICE = ""
 
 # The credential file of the older `foodpanda` integration. Both
 # integrations talk to foodpanda with the same device token, and a

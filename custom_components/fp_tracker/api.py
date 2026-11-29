@@ -28,12 +28,15 @@ import requests
 from .const import (
     API_HOSTS,
     AVERAGE_SPEED_KMH,
+    CONF_CLIENT_ID,
     CONF_DEVICE_TOKEN,
+    CONF_LOCALCODE,
     CONF_REFRESH_TOKEN,
+    CONF_SESSION_ID,
     CONF_TOKEN,
     CONF_TOKEN_TIMEOUT,
+    CONF_USER_SOURCE,
     CONF_X_DEVICE,
-    DEFAULT_X_DEVICE,
     LOGIN_HOSTS,
     REFRESH_RETRY_ATTEMPTS,
     REFRESH_RETRY_DELAY,
@@ -48,6 +51,7 @@ from .const import (
     USER_AGENT_DESKTOP,
     USER_AGENT_MOBILE,
 )
+from .xdevice import build_x_device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -392,7 +396,7 @@ class FoodpandaClient:
         self.client_id = client_id
         self.session_id = session_id
         self.user_source = user_source
-        self.x_device = x_device or DEFAULT_X_DEVICE
+        self.x_device = x_device or build_x_device(self.device_token)
         self.token_timeout = token_timeout
 
         # The order history of the last call, so the caller can pick

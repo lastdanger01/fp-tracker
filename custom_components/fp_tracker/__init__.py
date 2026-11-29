@@ -41,7 +41,12 @@ from .credentials import (
     shared_credentials_are_newer,
     stored_credentials_are_newer,
 )
-from .map_page import FoodpandaMapView
+from .map_page import (
+    PANEL_ICON,
+    PANEL_TITLE,
+    FoodpandaMapView,
+    FoodpandaStaticView,
+)
 from .notify import SERVICE_GROUP, async_setup_notifications, escape_html
 from .token_flow import FoodpandaTokenView
 
@@ -127,6 +132,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _register_services(hass)
     _register_views(hass)
+    await _async_register_panel(hass)
 
     await coordinator.async_config_entry_first_refresh()
 
@@ -162,7 +168,42 @@ def _register_views(hass: HomeAssistant) -> None:
 
     hass.http.register_view(FoodpandaMapView(hass))
     hass.http.register_view(FoodpandaTokenView(hass))
+    hass.http.register_view(FoodpandaStaticView)
     hass.data[DOMAIN]["views_registered"] = True
+
+
+async def _async_register_panel(hass: HomeAssistant) -> None:
+    """Put the map into the Home Assistant sidebar.
+
+    The panel shows the map page of the integration, so the map is one
+    click away in the frontend instead of a URL that has to be typed
+    in.
+
+    The URL is relative on purpose. The frontend refuses to load an
+    iframe whose target is http when the frontend itself is https
+    ("error_secure_context"), and a relative URL keeps the same
+    origin, so the session cookie comes along and the map works both
+    on the internal address and on the external one.
+    """
+    try:
+        from homeassistant.components.frontend import async_register_built_in_panel
+    except ImportError:
+        return
+
+    try:
+        async_register_built_in_panel(
+            hass,
+            component_name="custom",
+            sidebar_title=PANEL_TITLE,
+            sidebar_icon=PANEL_ICON,
+            frontend_url_path="fp_tracker_map",
+            config={"url": "/fp_tracker/map"},
+            require_admin=False,
+        )
+    except Exception as err:  # noqa: BLE001
+        # The panel is a convenience. The map page itself keeps
+        # working when it cannot be added to the sidebar.
+        _LOGGER.warning("註冊 foodpanda 地圖面板失敗：%s", err)
 
 
 def _register_services(hass: HomeAssistant) -> None:

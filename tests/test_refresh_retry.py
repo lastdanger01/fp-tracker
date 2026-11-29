@@ -26,6 +26,7 @@ sys.modules["fpt"] = pkg
 
 const = importlib.import_module("fpt.const")
 api = importlib.import_module("fpt.api")
+xdevice = importlib.import_module("fpt.xdevice")
 
 FAILURES: list[str] = []
 
@@ -74,7 +75,7 @@ def make_client(statuses):
     client.token = "OLD"
     client.device_token = "DT"
     client.refresh_token = "RT"
-    client.x_device = const.DEFAULT_X_DEVICE
+    client.x_device = xdevice.build_x_device("DT")
 
     calls = []
 
